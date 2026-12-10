@@ -56,7 +56,7 @@ At a level up: pick one boon with **1–4**.
 - **Books that matter:** read lore books to weaken beasts and make potions stronger.
 - **Living road:** day and night, weather, and random encounters with at least five
   steps between fights.
-- **Saving:** three save slots and one rolling autosave. Quick save and quick load on F5/F9.
+- **Saving:** three save slots and one rolling autosave. **F5** quick save writes slot 1 without asking; **F9** quick load reads it.
 - **Difficulty:** Easy, Normal or Hard, chosen on the title screen.
 
 ## Screenshots

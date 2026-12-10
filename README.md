@@ -1,8 +1,8 @@
 # The Dragon of Ember Peak — Nanni's Quest
 
 A small, complete role-playing game for Windows, written in Python with Tkinter.
-Every picture in the game is drawn by the game itself: there are no image files,
-no sound files and no external packages.
+The game draws all of its art with canvas shapes. There are no image files to load,
+no sound files and no external packages. The program icon is painted by the same code.
 
 **Version 3.0** · single Python file · about 14,000 lines · 314 maps · 5 main chapters · 50 side quests
 
@@ -10,7 +10,8 @@ no sound files and no external packages.
 
 ## Download and play
 
-1. Open **[MZ Quest.exe](https://github.com/Jello-yellow/MZ-Quest/raw/main/MZ%20Quest.exe)** and choose **Download**.
+1. Open **[MZ Quest.exe](https://github.com/Jello-yellow/MZ-Quest/releases/download/v3.0.0/MZ.Quest.exe)** and choose **Download**.
+   The same file also sits in the repository as [`MZ Quest.exe`](https://github.com/Jello-yellow/MZ-Quest/raw/main/MZ%20Quest.exe).
 2. Put the file in a folder where you can write (for example `Desktop\MZ Quest\`).
 3. Double-click **MZ Quest.exe**.
 
@@ -87,8 +88,9 @@ You need **Python 3.10 or newer** with Tkinter. No `pip install` is needed.
 python "Play_MZ_Quest-v3.py"
 ```
 
+The game was built and tested on Windows 11.
 On Linux, install Tkinter first if it is missing: `sudo apt install python3-tk`.
-The game also runs on macOS with a python.org Python.
+Other systems are untested.
 
 ## Build the exe
 

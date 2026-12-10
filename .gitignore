@@ -1,0 +1,22 @@
+# Build output
+build/
+dist/
+*.spec.bak
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Saves and local data
+savegame_*.json
+.mz_write_test
+%LOCALAPPDATA%/
+
+# Local tools and previews
+.mamba/
+env-tk/
+_*.py
+*_preview.png
+a_*.png
+*.log
+.env

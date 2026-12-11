@@ -9,7 +9,7 @@ __pycache__/
 
 # Saves and local data
 savegame_*.json
-.mz_write_test
+.rn_write_test
 
 # Local tools and previews
 .mamba/

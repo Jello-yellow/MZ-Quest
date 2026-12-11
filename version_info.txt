@@ -12,12 +12,12 @@ VSVersionInfo(
   kids=[
     StringFileInfo([
       StringTable('040904B0', [
-        StringStruct('CompanyName', 'Play_MZ_Quest'),
-        StringStruct('FileDescription', "The Dragon of Ember Peak - Nanni's Quest"),
+        StringStruct('CompanyName', 'Rogue Nanni'),
+        StringStruct('FileDescription', 'Rogue Nanni'),
         StringStruct('FileVersion', '3.0.0.0'),
-        StringStruct('InternalName', 'MZ Quest'),
-        StringStruct('OriginalFilename', 'MZ Quest.exe'),
-        StringStruct('ProductName', 'The Dragon of Ember Peak'),
+        StringStruct('InternalName', 'Rogue Nanni'),
+        StringStruct('OriginalFilename', 'Rogue Nanni.exe'),
+        StringStruct('ProductName', 'Rogue Nanni'),
         StringStruct('ProductVersion', '3.0.0.0')
       ])
     ]),

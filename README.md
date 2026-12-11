@@ -1,4 +1,6 @@
-# The Dragon of Ember Peak — Nanni's Quest
+# Rogue Nanni
+
+Nanni's quest to end the dragon of Ember Peak.
 
 A small, complete role-playing game for Windows, written in Python with Tkinter.
 The game draws all of its art with canvas shapes. There are no image files to load,
@@ -10,10 +12,10 @@ no sound files and no external packages. The program icon is painted by the same
 
 ## Download and play
 
-1. Open **[MZ Quest.exe](https://github.com/Jello-yellow/MZ-Quest/releases/download/v3.0.0/MZ.Quest.exe)** and choose **Download**.
-   The same file also sits in the repository as [`MZ Quest.exe`](https://github.com/Jello-yellow/MZ-Quest/raw/main/MZ%20Quest.exe).
-2. Put the file in a folder where you can write (for example `Desktop\MZ Quest\`).
-3. Double-click **MZ Quest.exe**.
+1. Open **[Rogue Nanni.exe](https://github.com/Jello-yellow/Rogue-Nanni/releases/download/v3.0.0/Rogue.Nanni.exe)** and choose **Download**.
+   The same file also sits in the repository as [`Rogue Nanni.exe`](https://github.com/Jello-yellow/Rogue-Nanni/raw/main/Rogue%20Nanni.exe).
+2. Put the file in a folder where you can write (for example `Desktop\Rogue Nanni\`).
+3. Double-click **Rogue Nanni.exe**.
 
 There is nothing to install. The game keeps its save files in the same folder.
 
@@ -75,7 +77,7 @@ At a level up: pick one boon with **1–4**.
 ## Save files
 
 - Saves live next to the game: `savegame_1.json` to `savegame_3.json`, plus `savegame_4.json` for the autosave.
-- If that folder is read-only, the game uses `%LOCALAPPDATA%\MZ Quest` instead.
+- If that folder is read-only, the game uses `%LOCALAPPDATA%\Rogue Nanni` instead.
 - To start again, delete those files or use an empty save slot.
 - Saves from older versions still load. The old "Second Life" and "Third Life" deeds stay
   on the record for those saves.
@@ -85,7 +87,7 @@ At a level up: pick one boon with **1–4**.
 You need **Python 3.10 or newer** with Tkinter. No `pip install` is needed.
 
 ```bash
-python "Play_MZ_Quest-v3.py"
+python "Rogue_Nanni-v3.py"
 ```
 
 The game was built and tested on Windows 11.
@@ -98,21 +100,21 @@ The build uses PyInstaller and the included spec file:
 
 ```bash
 python -m pip install pyinstaller
-python -m PyInstaller --noconfirm "MZ Quest.spec"
+python -m PyInstaller --noconfirm "Rogue Nanni.spec"
 ```
 
-The result is `dist/MZ Quest.exe`. The spec makes a one-file, windowed, 64-bit build
+The result is `dist/Rogue Nanni.exe`. The spec makes a one-file, windowed, 64-bit build
 with the game icon (`game.ico`) and version details (`version_info.txt`).
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `Play_MZ_Quest-v3.py` | The complete game: art, maps, quests, battles and saves |
-| `MZ Quest.exe` | Ready-to-run Windows build of version 3.0 |
+| `Rogue_Nanni-v3.py` | The complete game: art, maps, quests, battles and saves |
+| `Rogue Nanni.exe` | Ready-to-run Windows build of version 3.0 |
 | `screenshots/` | 15 pictures of the game and its menus |
 | `game.ico` | Program icon, painted by the game |
-| `MZ Quest.spec` | PyInstaller build recipe |
+| `Rogue Nanni.spec` | PyInstaller build recipe |
 | `version_info.txt` | Windows version details |
 
 ## Notes

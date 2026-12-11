@@ -7,7 +7,7 @@ def show_fatal_error(err_text):
         import tkinter as tk
         from tkinter import scrolledtext
         root = tk.Tk()
-        root.title("Play_MZ_Quest - Startup Error")
+        root.title("Rogue Nanni - Startup Error")
         root.geometry("700x450")
         tk.Label(root, text="The game encountered an error while starting:", fg="red", font=("Segoe UI", 11, "bold")).pack(pady=8)
         box = scrolledtext.ScrolledText(root, width=82, height=22, font=("Consolas", 9))
@@ -55,7 +55,7 @@ def _save_folder():
     here = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False)
                                          else __file__))
     try:
-        probe = os.path.join(here, ".mz_write_test")
+        probe = os.path.join(here, ".rn_write_test")
         with open(probe, "w", encoding="utf-8") as f:
             f.write("ok")
         os.remove(probe)
@@ -63,7 +63,7 @@ def _save_folder():
     except OSError:
         pass
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "MZ Quest")
+    folder = os.path.join(base, "Rogue Nanni")
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError:
@@ -8693,10 +8693,10 @@ class KeyPress:
         self.keysym = keysym
 
 
-class MZQuestGame:
+class RogueNanniGame:
     def __init__(self, root):
         self.root = root
-        self.root.title("The Dragon of Ember Peak — Nanni's Quest")
+        self.root.title("Rogue Nanni")
         self.root.resizable(False, False)
         self.root.configure(bg="#111827")
 
@@ -9841,10 +9841,10 @@ class MZQuestGame:
                                     fill=rng.choice(("#f59e0b", "#fbbf24", "#b45309")), outline="")
 
         self.panel(56, 84, WIN_W - 56, WIN_H - 84, fill="#080f1c", outline="#b45309", radius=24, width=3)
-        self.canvas.create_text(WIN_W // 2, 140, text="THE DRAGON OF EMBER PEAK",
+        self.canvas.create_text(WIN_W // 2, 140, text="ROGUE NANNI",
                                 fill="#fbbf24", font=("Georgia", 27, "bold"))
         self.canvas.create_line(WIN_W // 2 - 210, 166, WIN_W // 2 + 210, 166, fill="#b45309", width=2)
-        self.canvas.create_text(WIN_W // 2, 192, text="Starring Nanni the Shadow Rogue",
+        self.canvas.create_text(WIN_W // 2, 192, text="The Dragon of Ember Peak",
                                 fill="#cbd5e1", font=("Georgia", 13, "italic"))
 
         self.panel(322, 224, 446, 364, fill="#101a2e", outline="#f59e0b", radius=18, width=2)
@@ -14180,7 +14180,7 @@ class MZQuestGame:
 def main():
     try:
         root = tk.Tk()
-        MZQuestGame(root)
+        RogueNanniGame(root)
         root.mainloop()
     except Exception:
         show_fatal_error(traceback.format_exc())

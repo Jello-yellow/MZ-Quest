@@ -2,7 +2,7 @@
 
 
 a = Analysis(
-    ['Play_MZ_Quest-v3.py'],
+    ['Rogue_Nanni-v3.py'],
     pathex=[],
     binaries=[],
     datas=[],
@@ -22,7 +22,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='MZ Quest',
+    name='Rogue Nanni',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

@@ -29,10 +29,11 @@ There is nothing to install. The game keeps its save files in the same folder.
 - The game asks GitHub for the newest release when it starts.
 - If a newer version exists, the game shows an update screen. Press **Enter** to download it.
 - The game checks the file with the SHA-256 that GitHub gives. A damaged file is not installed.
-- Then the game closes, swaps in the new exe, and starts again.
+- Then the game closes, swaps in the new exe, and starts again. **Save your game first.**
 - To check by hand: press **E**, then **U**.
 - The check needs internet. If GitHub is not reachable, the game starts as normal.
-- A run from the Python file cannot replace itself. The update screen opens the GitHub page instead.
+- A run from the Python file cannot replace itself. The update screen has a button that opens the GitHub page instead.
+- Version 3.0 and older have no updater. Download version 3.1 once by hand.
 - The check sends no data about you.
 
 ## How to play

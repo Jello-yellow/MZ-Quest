@@ -181,28 +181,33 @@ def download_release_asset(asset, target, progress=None):
 
 
 def write_update_helper(new_exe, live_exe):
-    """Write a small batch file that swaps the exe after the game exits."""
-    helper = os.path.join(tempfile.gettempdir(), "rogue_nanni_update.bat")
+    """Write a PowerShell script that swaps the exe after the game exits."""
+    helper = os.path.join(tempfile.gettempdir(), "rogue_nanni_update.ps1")
+
+    def ps_path(path):
+        return "'" + path.replace("'", "''") + "'"
+
     lines = [
-        "@echo off",
-        "set tries=0",
-        ":retry",
-        f'copy /Y "{new_exe}" "{live_exe}" >nul 2>&1',
-        "if not errorlevel 1 goto done",
-        "set /a tries=tries+1",
-        "if %tries% GEQ 20 goto failed",
-        "ping -n 2 127.0.0.1 >nul",
-        "goto retry",
-        ":done",
-        f'start "" "{live_exe}"',
-        f'del "{new_exe}" >nul 2>&1',
-        'del "%~f0" >nul 2>&1',
-        "exit /b",
-        ":failed",
-        f'start "" "{live_exe}"',
-        'del "%~f0" >nul 2>&1',
+        "$new = " + ps_path(new_exe),
+        "$live = " + ps_path(live_exe),
+        "$tries = 0",
+        "while ($true) {",
+        "    try {",
+        "        Copy-Item -LiteralPath $new -Destination $live -Force -ErrorAction Stop",
+        "        break",
+        "    } catch {",
+        "        $tries += 1",
+        "        if ($tries -ge 20) { break }",
+        "        Start-Sleep -Seconds 1",
+        "    }",
+        "}",
+        "Start-Process -FilePath $live",
+        "if (Test-Path -LiteralPath $new) {",
+        "    Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue",
+        "}",
+        "Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue",
     ]
-    with open(helper, "w", encoding="utf-8", newline="\r\n") as out:
+    with open(helper, "w", encoding="utf-8-sig", newline="\r\n") as out:
         out.write("\n".join(lines) + "\n")
     return helper
 
@@ -8805,7 +8810,7 @@ class KeyPress:
 class RogueNanniGame:
     def __init__(self, root):
         self.root = root
-        self.root.title("Rogue Nanni")
+        self.root.title(APP_NAME)
         self.root.resizable(False, False)
         self.root.configure(bg="#111827")
 
@@ -10147,6 +10152,9 @@ class RogueNanniGame:
                 self.canvas.create_text(WIN_W // 2, 344,
                                         text="Download size: %.1f MB" % (size / 1048576),
                                         fill="#64748b", font=("Segoe UI", 9))
+            self.canvas.create_text(WIN_W // 2, 362,
+                                    text="Save your game first. The game closes to install.",
+                                    fill="#fbbf24", font=("Segoe UI", 8, "bold"))
             self.draw_update_button("ENTER  Download and install")
             self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Not now",
                                     fill="#64748b", font=("Segoe UI", 9))
@@ -10280,8 +10288,15 @@ class RogueNanniGame:
         live = os.path.abspath(sys.executable)
         try:
             helper = write_update_helper(self.update_downloaded, live)
-            subprocess.Popen([os.environ.get("COMSPEC", "cmd.exe"), "/c", helper],
-                             creationflags=0x08000000, close_fds=True)
+            powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                      "System32", "WindowsPowerShell", "v1.0",
+                                      "powershell.exe")
+            if not os.path.exists(powershell):
+                powershell = "powershell.exe"
+            subprocess.Popen(
+                [powershell, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+                 "-ExecutionPolicy", "Bypass", "-File", helper],
+                creationflags=0x08000000, close_fds=True)
         except Exception:
             self.update_downloaded = ""
             self.update_error = "I cannot start the new version. Get it from GitHub."

@@ -6,13 +6,13 @@ A small, complete role-playing game for Windows, written in Python with Tkinter.
 The game draws all of its art with canvas shapes. There are no image files to load,
 no sound files and no external packages. The program icon is painted by the same code.
 
-**Version 3.0** · single Python file · about 14,000 lines · 314 maps · 5 main chapters · 50 side quests
+**Version 3.1** · single Python file · about 14,000 lines · 314 maps · 5 main chapters · 50 side quests
 
 ![Title screen](screenshots/01-title.png)
 
 ## Download and play
 
-1. Open **[Rogue Nanni.exe](https://github.com/Jello-yellow/Rogue-Nanni/releases/download/v3.0.0/Rogue.Nanni.exe)** and choose **Download**.
+1. Open **[Rogue Nanni.exe](https://github.com/Jello-yellow/Rogue-Nanni/releases/download/v3.1.0/Rogue.Nanni.exe)** and choose **Download**.
    The same file also sits in the repository as [`Rogue Nanni.exe`](https://github.com/Jello-yellow/Rogue-Nanni/raw/main/Rogue%20Nanni.exe).
 2. Put the file in a folder where you can write (for example `Desktop\Rogue Nanni\`).
 3. Double-click **Rogue Nanni.exe**.
@@ -23,6 +23,17 @@ There is nothing to install. The game keeps its save files in the same folder.
 > Choose **More info** → **Run anyway**.
 
 **System:** Windows 10 or 11, 64-bit. The game window is 768 × 720 and does not resize.
+
+## Updates
+
+- The game asks GitHub for the newest release when it starts.
+- If a newer version exists, the game shows an update screen. Press **Enter** to download it.
+- The game checks the file with the SHA-256 that GitHub gives. A damaged file is not installed.
+- Then the game closes, swaps in the new exe, and starts again.
+- To check by hand: press **E**, then **U**.
+- The check needs internet. If GitHub is not reachable, the game starts as normal.
+- A run from the Python file cannot replace itself. The update screen opens the GitHub page instead.
+- The check sends no data about you.
 
 ## How to play
 
@@ -37,6 +48,7 @@ ten far regions, a guild hall and many side jobs wait for you.
 | **I** | Satchel (items) |
 | **Q** | Quest log |
 | **E** | Menu (save, load, world map, travel, books, bounties, path, deeds, renown) |
+| **U** (in the menu) | Check GitHub for a new version |
 | **T** | Fast travel (costs MP) |
 | **ESC** | Help on the map; close a menu |
 | **F5** / **F9** | Quick save / quick load |
@@ -61,6 +73,7 @@ At a level up: pick one boon with **1–4**.
   steps between fights.
 - **Saving:** three save slots and one rolling autosave. **F5** quick save writes slot 1 without asking; **F9** quick load reads it.
 - **Difficulty:** Easy, Normal or Hard, chosen on the title screen.
+- **Updates:** the game finds new releases on GitHub and installs them with a checksum check.
 
 ## Screenshots
 
@@ -110,8 +123,8 @@ with the game icon (`game.ico`) and version details (`version_info.txt`).
 
 | File | What it is |
 | --- | --- |
-| `Rogue_Nanni-v3.py` | The complete game: art, maps, quests, battles and saves |
-| `Rogue Nanni.exe` | Ready-to-run Windows build of version 3.0 |
+| `Rogue_Nanni-v3.py` | The complete game: art, maps, quests, battles, saves and the updater |
+| `Rogue Nanni.exe` | Ready-to-run Windows build of version 3.1 |
 | `screenshots/` | 15 pictures of the game and its menus |
 | `game.ico` | Program icon, painted by the game |
 | `Rogue Nanni.spec` | PyInstaller build recipe |
@@ -119,6 +132,6 @@ with the game icon (`game.ico`) and version details (`version_info.txt`).
 
 ## Notes
 
-- The game does not need an internet connection.
+- The game does not need an internet connection to play. Only the update check uses it.
 - All art is drawn at run time with Tkinter canvas shapes.
 - Made by Jello-yellow with Python and Tkinter.

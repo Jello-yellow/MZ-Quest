@@ -22,12 +22,19 @@ def show_fatal_error(err_text):
 
 try:
     import base64
+    import hashlib
     import json
     import math
+    import queue
     import random
     import struct
+    import subprocess
+    import tempfile
+    import threading
     import time
     import tkinter as tk
+    import urllib.request
+    import webbrowser
     import zlib
     from tkinter import messagebox
 except Exception:
@@ -43,7 +50,15 @@ HUD_H = 144
 WIN_W = VIEW_W
 WIN_H = VIEW_H + HUD_H          # 720
 
-ENCOUNTER_MIN_STEPS = 5         # minimum steps between random battles
+ENCOUNTER_MIN_STEPS = 5          # minimum steps between random battles
+
+APP_NAME = "Rogue Nanni"
+GAME_VERSION = "3.1.0"
+GITHUB_SLUG = "Jello-yellow/Rogue-Nanni"
+UPDATE_API = f"https://api.github.com/repos/{GITHUB_SLUG}/releases/latest"
+UPDATE_PAGE = f"https://github.com/{GITHUB_SLUG}/releases/latest"
+UPDATE_CHECK_DELAY_MS = 2000
+
 
 DIFFICULTY_NAMES = ("Easy", "Normal", "Hard")
 DIFFICULTY_COLORS = ("#4ade80", "#fbbf24", "#f87171")
@@ -96,6 +111,100 @@ def format_duration(seconds):
     if minutes:
         return f"{minutes}m {secs:02d}s"
     return f"{secs}s"
+
+
+def version_tuple(text):
+    """Turn a tag like v3.1.0 into (3, 1, 0)."""
+    parts = []
+    for piece in str(text).strip().lstrip("vV").replace("-", ".").split("."):
+        digits = ""
+        for ch in piece:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        parts.append(int(digits) if digits else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def fetch_latest_release(timeout=10):
+    """Read the newest public release from GitHub."""
+    request = urllib.request.Request(
+        UPDATE_API,
+        headers={"User-Agent": "Rogue-Nanni-Updater",
+                 "Accept": "application/vnd.github+json"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as answer:
+        data = json.load(answer)
+    asset = None
+    for item in data.get("assets", []):
+        if item.get("name", "").lower().endswith(".exe"):
+            asset = item
+            break
+    return {
+        "tag": data.get("tag_name", ""),
+        "version": version_tuple(data.get("tag_name", "")),
+        "page": data.get("html_url") or UPDATE_PAGE,
+        "asset": asset,
+    }
+
+
+def download_release_asset(asset, target, progress=None):
+    """Download the exe and check the SHA-256 that GitHub gives for it."""
+    digest = (asset.get("digest") or "").lower()
+    if not digest.startswith("sha256:"):
+        raise RuntimeError("GitHub did not give a checksum for this file.")
+    request = urllib.request.Request(
+        asset["browser_download_url"],
+        headers={"User-Agent": "Rogue-Nanni-Updater"},
+    )
+    hasher = hashlib.sha256()
+    total = int(asset.get("size") or 0)
+    done = 0
+    with urllib.request.urlopen(request, timeout=30) as answer:
+        with open(target, "wb") as out:
+            while True:
+                chunk = answer.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
+                hasher.update(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(done, total)
+    if done == 0:
+        raise RuntimeError("The update download was empty.")
+    if "sha256:" + hasher.hexdigest() != digest:
+        raise RuntimeError("The update download is damaged.")
+
+
+def write_update_helper(new_exe, live_exe):
+    """Write a small batch file that swaps the exe after the game exits."""
+    helper = os.path.join(tempfile.gettempdir(), "rogue_nanni_update.bat")
+    lines = [
+        "@echo off",
+        "set tries=0",
+        ":retry",
+        f'copy /Y "{new_exe}" "{live_exe}" >nul 2>&1',
+        "if not errorlevel 1 goto done",
+        "set /a tries=tries+1",
+        "if %tries% GEQ 20 goto failed",
+        "ping -n 2 127.0.0.1 >nul",
+        "goto retry",
+        ":done",
+        f'start "" "{live_exe}"',
+        f'del "{new_exe}" >nul 2>&1',
+        'del "%~f0" >nul 2>&1',
+        "exit /b",
+        ":failed",
+        f'start "" "{live_exe}"',
+        'del "%~f0" >nul 2>&1',
+    ]
+    with open(helper, "w", encoding="utf-8", newline="\r\n") as out:
+        out.write("\n".join(lines) + "\n")
+    return helper
 
 
 # Drawn battle scenes: sky top, sky bottom, ground, accent, second accent.
@@ -8825,6 +8934,23 @@ class RogueNanniGame:
         self.room_msg = ""
         self.row_window = None
         self.menu_buttons = []
+
+        # GitHub update check
+        self.update_queue = queue.Queue()
+        self.update_busy = False
+        self.update_pending_manual = False
+        self.update_release = None
+        self.update_ready = None
+        self.update_return = "title"
+        self.update_state = ""
+        self.update_error = ""
+        self.update_downloaded = ""
+        self.update_bar = None
+        self.update_percent = None
+        self.update_bar_box = (0, 0, 0, 0)
+        self.update_button = None
+        self.update_auto_done = False
+
         self._event_open = False
         self.last_event_map = None
 
@@ -8851,6 +8977,8 @@ class RogueNanniGame:
         self.canvas.bind("<Button-1>", self.on_click)
 
         self.draw_title()
+        self.root.after(200, self.poll_update_queue)
+        self.root.after(UPDATE_CHECK_DELAY_MS, self.auto_update_check)
 
     def gear_set(self):
         """The set word when the blade and the mail come from the same smith."""
@@ -9846,6 +9974,8 @@ class RogueNanniGame:
         self.canvas.create_line(WIN_W // 2 - 210, 166, WIN_W // 2 + 210, 166, fill="#b45309", width=2)
         self.canvas.create_text(WIN_W // 2, 192, text="The Dragon of Ember Peak",
                                 fill="#cbd5e1", font=("Georgia", 13, "italic"))
+        self.canvas.create_text(WIN_W - 72, 104, anchor="e", text=f"v{GAME_VERSION}",
+                                fill="#475569", font=("Consolas", 8))
 
         self.panel(322, 224, 446, 364, fill="#101a2e", outline="#f59e0b", radius=18, width=2)
         self.draw_portrait(WIN_W // 2, 300, "#6366f1", scale=1.15, hero=True)
@@ -9894,6 +10024,271 @@ class RogueNanniGame:
     def change_difficulty(self, step):
         self.difficulty = max(0, min(2, self.difficulty + step))
         self.draw_title()
+
+    # ---------------- UPDATE CHECK ----------------
+    def auto_update_check(self):
+        if not self.update_auto_done:
+            self.update_auto_done = True
+            self.start_update_check(manual=False)
+
+    def start_update_check(self, manual=False):
+        if self.update_busy:
+            if manual and self.mode != "update":
+                self.update_pending_manual = True
+                self.draw_update_screen("checking")
+            return
+        self.update_busy = True
+        self.update_error = ""
+        if manual:
+            self.draw_update_screen("checking")
+
+        def work():
+            try:
+                release = fetch_latest_release()
+                self.update_queue.put(("release", release, manual))
+            except Exception as error:
+                self.update_queue.put(("error", str(error), manual))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def poll_update_queue(self):
+        try:
+            while True:
+                self.on_update_event(self.update_queue.get_nowait())
+        except queue.Empty:
+            pass
+        self.root.after(150, self.poll_update_queue)
+
+    def on_update_event(self, item):
+        kind = item[0]
+        if kind == "progress":
+            if self.mode == "update":
+                self.update_progress_ui(item[1], item[2])
+            return
+        if kind == "downloaded":
+            self.update_busy = False
+            self.update_downloaded = item[1]
+            if self.mode == "update" and self.update_state == "downloading":
+                self.draw_update_screen("done")
+                self.root.after(1400, self.install_update)
+            return
+        if kind == "download_error":
+            self.update_busy = False
+            self.update_error = item[1]
+            if self.mode == "update":
+                self.draw_update_screen("failed")
+            return
+
+        manual = item[2] or self.update_pending_manual
+        self.update_pending_manual = False
+        self.update_busy = False
+        if kind == "error":
+            if manual:
+                self.update_error = "GitHub did not answer. Check your internet connection."
+                self.draw_update_screen("error")
+            return
+
+        release = item[1]
+        self.update_release = release
+        newer = release["version"] > version_tuple(GAME_VERSION)
+        if not newer:
+            self.update_ready = None
+            if manual:
+                self.draw_update_screen("none")
+            return
+        if not release.get("asset"):
+            self.update_error = "The newest release has no Windows exe."
+            if manual:
+                self.draw_update_screen("error")
+            return
+        self.update_ready = release
+        if manual or self.mode == "title":
+            if getattr(sys, "frozen", False) and os.name == "nt":
+                self.draw_update_screen("ready")
+            else:
+                self.draw_update_screen("source")
+        elif self.mode == "menu":
+            self.open_menu()
+
+    def draw_update_screen(self, state):
+        if self.mode != "update":
+            self.update_return = self.mode if self.mode in ("title", "menu") else "map"
+        if self.update_return == "title":
+            self.draw_title()
+        else:
+            self.render_map()
+        self.mode = "update"
+        self.update_state = state
+        self.update_bar = None
+        self.update_percent = None
+        self.update_button = None
+        release = self.update_release or {}
+        tag = release.get("tag") or ""
+
+        self.panel(120, 170, WIN_W - 120, 550, fill="#080f1c", outline="#38bdf8",
+                   radius=20, width=3)
+        self.canvas.create_text(WIN_W // 2, 210, text="GAME UPDATE", fill="#38bdf8",
+                                font=("Georgia", 20, "bold"))
+        self.canvas.create_line(WIN_W // 2 - 150, 232, WIN_W // 2 + 150, 232,
+                                fill="#1d4ed8", width=2)
+
+        if state == "checking":
+            self.canvas.create_text(WIN_W // 2, 300,
+                                    text="Looking for a new version on GitHub...",
+                                    fill="#cbd5e1", font=("Segoe UI", 11))
+        elif state == "ready":
+            size = int(((release.get("asset") or {}).get("size")) or 0)
+            self.canvas.create_text(WIN_W // 2, 286, text=f"Version {tag} is ready.",
+                                    fill="#f8fafc", font=("Segoe UI", 13, "bold"))
+            self.canvas.create_text(WIN_W // 2, 318,
+                                    text="The game downloads the new exe from GitHub.",
+                                    fill="#94a3b8", font=("Segoe UI", 9))
+            if size:
+                self.canvas.create_text(WIN_W // 2, 344,
+                                        text="Download size: %.1f MB" % (size / 1048576),
+                                        fill="#64748b", font=("Segoe UI", 9))
+            self.draw_update_button("ENTER  Download and install")
+            self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Not now",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        elif state == "downloading":
+            self.canvas.create_text(WIN_W // 2, 282,
+                                    text=f"Downloading version {tag}...",
+                                    fill="#f8fafc", font=("Segoe UI", 12, "bold"))
+            self.round_rect(200, 330, WIN_W - 200, 358, 12,
+                            fill="#16233a", outline="#1e3a5f", width=1)
+            self.update_bar_box = (202, 332, WIN_W - 202, 356)
+            self.update_bar = self.canvas.create_rectangle(202, 332, 202, 356,
+                                                           fill="#38bdf8", outline="")
+            self.update_percent = self.canvas.create_text(
+                WIN_W // 2, 382, text="0%", fill="#bae6fd",
+                font=("Consolas", 10, "bold"))
+            self.canvas.create_text(WIN_W // 2, 420,
+                                    text="Keep the game open until it restarts.",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        elif state == "done":
+            self.canvas.create_text(WIN_W // 2, 300, text="The update is ready.",
+                                    fill="#4ade80", font=("Segoe UI", 13, "bold"))
+            self.canvas.create_text(WIN_W // 2, 336,
+                                    text="The game closes and starts again.",
+                                    fill="#cbd5e1", font=("Segoe UI", 9))
+        elif state == "none":
+            self.canvas.create_text(WIN_W // 2, 296,
+                                    text=f"You have the newest version ({GAME_VERSION}).",
+                                    fill="#4ade80", font=("Segoe UI", 12, "bold"))
+            self.canvas.create_text(WIN_W // 2, 340,
+                                    text="GitHub has no newer release.",
+                                    fill="#94a3b8", font=("Segoe UI", 9))
+            self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Back",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        elif state == "error":
+            self.canvas.create_text(WIN_W // 2, 296, text="The update check failed.",
+                                    fill="#f87171", font=("Segoe UI", 12, "bold"))
+            self.canvas.create_text(WIN_W // 2, 330, text=self.update_error,
+                                    fill="#94a3b8", font=("Segoe UI", 9), width=WIN_W - 300,
+                                    justify="center")
+            self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Back",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        elif state == "failed":
+            self.canvas.create_text(WIN_W // 2, 296, text="The update did not finish.",
+                                    fill="#f87171", font=("Segoe UI", 12, "bold"))
+            self.canvas.create_text(WIN_W // 2, 330, text=self.update_error,
+                                    fill="#94a3b8", font=("Segoe UI", 9), width=WIN_W - 300,
+                                    justify="center")
+            self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Back",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        elif state == "source":
+            self.canvas.create_text(WIN_W // 2, 284, text=f"Version {tag} is ready.",
+                                    fill="#f8fafc", font=("Segoe UI", 13, "bold"))
+            self.canvas.create_text(WIN_W // 2, 318,
+                                    text="You run the game from the Python file.",
+                                    fill="#94a3b8", font=("Segoe UI", 9))
+            self.canvas.create_text(WIN_W // 2, 342,
+                                    text="Use the GitHub page to get the new exe.",
+                                    fill="#94a3b8", font=("Segoe UI", 9))
+            self.draw_update_button("ENTER  Open the GitHub page")
+            self.canvas.create_text(WIN_W // 2, 462, text="[ESC] Back",
+                                    fill="#64748b", font=("Segoe UI", 9))
+        else:
+            self.canvas.create_text(WIN_W // 2, 300, text="Please wait...",
+                                    fill="#cbd5e1", font=("Segoe UI", 11))
+
+    def draw_update_button(self, label):
+        x1, y1, x2, y2 = 200, 382, WIN_W - 200, 430
+        self.update_button = (x1, y1, x2, y2)
+        self.round_rect(x1, y1, x2, y2, 14, fill="#0e7490", outline="#67e8f9", width=2)
+        self.canvas.create_text((x1 + x2) // 2, (y1 + y2) // 2, text=label,
+                                fill="#ecfeff", font=("Segoe UI", 10, "bold"))
+
+    def update_progress_ui(self, done, total):
+        if not self.update_bar:
+            return
+        part = 0.0 if total <= 0 else min(1.0, max(0.0, done / total))
+        x1, y1, x2, y2 = self.update_bar_box
+        self.canvas.coords(self.update_bar, x1, y1, x1 + (x2 - x1) * part, y2)
+        if self.update_percent:
+            self.canvas.itemconfigure(self.update_percent, text="%d%%" % int(part * 100))
+
+    def close_update_screen(self):
+        if self.update_return == "title":
+            self.draw_title()
+        elif self.update_return == "menu":
+            self.open_menu()
+        else:
+            self.render_map()
+
+    def start_update_download(self):
+        release = self.update_release or {}
+        asset = release.get("asset")
+        if not asset or self.update_busy:
+            return
+        if not getattr(sys, "frozen", False) or os.name != "nt":
+            self.draw_update_screen("source")
+            return
+        folder = os.path.dirname(os.path.abspath(sys.executable))
+        probe = os.path.join(folder, ".rn_update_test")
+        try:
+            with open(probe, "w", encoding="utf-8") as out:
+                out.write("ok")
+            os.remove(probe)
+        except OSError:
+            self.update_error = ("The game folder is read-only. Move the game to a "
+                                 "folder you can write to.")
+            self.draw_update_screen("failed")
+            return
+
+        self.update_busy = True
+        self.update_downloaded = ""
+        self.draw_update_screen("downloading")
+        target = os.path.join(tempfile.gettempdir(), "Rogue_Nanni_update.exe")
+
+        def work():
+            try:
+                download_release_asset(
+                    asset, target,
+                    lambda done, total: self.update_queue.put(("progress", done, total)))
+                self.update_queue.put(("downloaded", target))
+            except Exception as error:
+                self.update_queue.put(("download_error", str(error)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def install_update(self):
+        if self.update_state != "done" or not self.update_downloaded:
+            return
+        if not getattr(sys, "frozen", False) or os.name != "nt":
+            return
+        live = os.path.abspath(sys.executable)
+        try:
+            helper = write_update_helper(self.update_downloaded, live)
+            subprocess.Popen([os.environ.get("COMSPEC", "cmd.exe"), "/c", helper],
+                             creationflags=0x08000000, close_fds=True)
+        except Exception:
+            self.update_downloaded = ""
+            self.update_error = "I cannot start the new version. Get it from GitHub."
+            self.draw_update_screen("failed")
+            return
+        self.root.destroy()
+        os._exit(0)
 
     # ---------------- MAP & EXPLORATION ----------------
     def render_map(self):
@@ -12010,11 +12405,14 @@ class RogueNanniGame:
         if self.notice:
             self.canvas.create_text(WIN_W // 2, 414, text=self.notice, fill="#facc15",
                                     font=("Segoe UI", 10, "bold"), width=WIN_W - 260, justify="center")
+        upd = ("Update " + self.update_ready["tag"]) if self.update_ready else "Check for updates"
         self.canvas.create_text(WIN_W // 2, 432,
-                                text="[R] Rematch   [L] Library   [G] Guild hall   [J] Journal   [H] Room",
+                                text=f"[R] Rematch   [L] Library   [G] Guild hall   [J] Journal   [H] Room   [U] {upd}",
                                 fill="#94a3b8", font=("Segoe UI", 9, "italic"))
         self.canvas.create_text(WIN_W // 2, 450, text="[ESC] or [E] close",
                                 fill="#64748b", font=("Segoe UI", 8, "italic"))
+        self.canvas.create_text(WIN_W - 104, 450, anchor="e", text=f"v{GAME_VERSION}",
+                                fill="#475569", font=("Consolas", 8))
 
     # ---------------- BOOKS ----------------
     def open_book(self, bid, back_to="map"):
@@ -13752,6 +14150,12 @@ class RogueNanniGame:
                 self.render_map()
             return
 
+        if self.mode == "update":
+            box = self.update_button
+            if box and box[0] <= x <= box[2] and box[1] <= y <= box[3]:
+                self.on_key(KeyPress("return"))
+            return
+
         if self.mode == "menu":
             for x1, y1, x2, y2, k in self.menu_buttons:
                 if x1 <= x <= x2 and y1 <= y <= y2:
@@ -13848,6 +14252,18 @@ class RogueNanniGame:
         if key == "f9" and self.load_game():
             return
 
+        if self.mode == "update":
+            if key == "escape" and self.update_state in ("ready", "source", "none", "error", "failed"):
+                self.close_update_screen()
+            elif key in ("return", "space"):
+                if self.update_state == "ready":
+                    self.start_update_download()
+                elif self.update_state == "source":
+                    webbrowser.open((self.update_release or {}).get("page") or UPDATE_PAGE)
+                elif self.update_state in ("none", "error", "failed"):
+                    self.close_update_screen()
+            return
+
         if self.mode == "menu":
             if key in ("escape", "e", "return"):
                 self.render_map()
@@ -13893,6 +14309,8 @@ class RogueNanniGame:
                     self.open_room()
                 else:
                     self.open_guild()
+            elif key == "u":
+                self.start_update_check(manual=True)
             return
 
         if self.mode == "worldmap":
